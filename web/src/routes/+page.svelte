@@ -1012,7 +1012,7 @@
       <section class="welcome">
         <div class="mark"><Icon name="lock" size={26} /></div>
         <h1>ZTAuth</h1>
-        <p class="security-note"><Icon name="shield-check" size={16} /> Key-account authentication uses post-quantum cryptography.</p>
+        <p class="security-note">Key-account authentication uses post-quantum cryptography.</p>
 
         {#if signInOpen}
           <form class="stack" onsubmit={(event) => { event.preventDefault(); loginWithCredential(); }}>
@@ -1044,7 +1044,6 @@
             {/if}
             <button class="ghost" onclick={openSignIn} type="button">I already have a code</button>
           </div>
-          <p class="fineprint">Key accounts use a recovery phrase. Google accounts use this browser for vault recovery.</p>
         {/if}
       </section>
     {:else}
@@ -1441,14 +1440,6 @@
 
   .welcome > .stack {
     margin-top: 1rem;
-  }
-
-  .fineprint {
-    max-width: 360px;
-    margin: 1.25rem 0 0;
-    color: var(--mute);
-    font-size: 0.78rem;
-    line-height: 1.5;
   }
 
   label {
