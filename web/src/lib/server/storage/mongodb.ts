@@ -289,17 +289,28 @@ export class MongoStorage implements StorageAdapter {
     const vaults = db.collection<Record<string, unknown>>('vaults');
     const devices = db.collection<Record<string, unknown>>('devices');
 
+    const legacyAccounts = await accounts.find({ userLookup: { $exists: false }, userId: { $exists: true } }).toArray();
+    const legacyVaults = await vaults.find({ userLookup: { $exists: false }, userId: { $exists: true } }).toArray();
+    const legacyDevices = await devices.find({ userLookup: { $exists: false }, userId: { $exists: true } }).toArray();
+
     // These legacy indexes are non-sparse. Remove them before unsetting the
     // plaintext fields, otherwise multiple migrated records become null-key
-    // duplicates during the update.
-    await this.dropIndexIfPresent(accounts, 'userId_1');
-    await this.dropIndexIfPresent(accounts, 'email_1');
-    await this.dropIndexIfPresent(accounts, 'publicKey_1');
-    await this.dropIndexIfPresent(vaults, 'userId_1');
-    await this.dropIndexIfPresent(devices, 'userId_1_deviceId_1');
-    await this.dropIndexIfPresent(devices, 'userId_1');
+    // duplicates during the update. Only attempt the destructive operation
+    // when legacy records actually exist; normal application startup must not
+    // require dropIndex privileges just because old index names are absent.
+    if (legacyAccounts.length > 0) {
+      await this.dropIndexIfPresent(accounts, 'userId_1');
+      await this.dropIndexIfPresent(accounts, 'email_1');
+      await this.dropIndexIfPresent(accounts, 'publicKey_1');
+    }
+    if (legacyVaults.length > 0) {
+      await this.dropIndexIfPresent(vaults, 'userId_1');
+    }
+    if (legacyDevices.length > 0) {
+      await this.dropIndexIfPresent(devices, 'userId_1_deviceId_1');
+      await this.dropIndexIfPresent(devices, 'userId_1');
+    }
 
-    const legacyAccounts = await accounts.find({ userLookup: { $exists: false }, userId: { $exists: true } }).toArray();
     for (const document of legacyAccounts) {
       const account = this.legacyAccount(document);
       await accounts.updateOne(
@@ -311,7 +322,6 @@ export class MongoStorage implements StorageAdapter {
       );
     }
 
-    const legacyVaults = await vaults.find({ userLookup: { $exists: false }, userId: { $exists: true } }).toArray();
     for (const document of legacyVaults) {
       const record = this.legacyVault(document);
       await vaults.updateOne(
@@ -323,7 +333,6 @@ export class MongoStorage implements StorageAdapter {
       );
     }
 
-    const legacyDevices = await devices.find({ userLookup: { $exists: false }, userId: { $exists: true } }).toArray();
     for (const document of legacyDevices) {
       const device = this.legacyDevice(document);
       await devices.updateOne(
