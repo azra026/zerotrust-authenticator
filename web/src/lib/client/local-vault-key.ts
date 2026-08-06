@@ -44,15 +44,10 @@ export async function getLocalVaultKey(userId: string): Promise<CryptoKey | null
   }
 }
 
-export async function createLocalVaultKey(userId: string): Promise<CryptoKey> {
+export async function saveLocalVaultKey(userId: string, key: CryptoKey): Promise<void> {
   const database = await openDatabase();
   try {
-    const existing = await readKey(database, userId);
-    if (existing) return existing;
-
-    const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
     await writeKey(database, { userId, key });
-    return key;
   } finally {
     database.close();
   }

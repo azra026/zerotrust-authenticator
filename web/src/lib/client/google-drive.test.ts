@@ -9,6 +9,12 @@ const envelope: EncryptedVaultEnvelope = {
   ciphertext: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
 };
 
+const recoveryEnvelope: EncryptedVaultEnvelope = {
+  ...envelope,
+  wrappedVaultKey: 'wrapped-vault-key',
+  recoveryAlgorithm: 'HKDF-SHA-256-AES-KW'
+};
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -49,5 +55,15 @@ describe('Google Drive vault storage', () => {
     expect(request?.[1]).toMatchObject({ method: 'POST' });
     expect(String(request?.[1]?.body)).toContain('zero-trust-authenticator-drive-v1');
     expect(String(request?.[1]?.body)).toContain('appDataFolder');
+  });
+
+  it('preserves the recovery-wrapped vault key in the Drive mirror', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ id: 'drive-file-2' })));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await writeGoogleDriveVault('token', null, recoveryEnvelope, 2);
+
+    expect(String(fetchMock.mock.calls[0]?.[1]?.body)).toContain('wrapped-vault-key');
+    expect(String(fetchMock.mock.calls[0]?.[1]?.body)).toContain('HKDF-SHA-256-AES-KW');
   });
 });
