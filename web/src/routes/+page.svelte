@@ -94,6 +94,7 @@
   let refreshTimer: ReturnType<typeof setInterval> | undefined;
   let currentTime = Date.now();
   let busy = false;
+  let actionMessage = 'Working…';
   let syncBusy = false;
   let unlocked = false;
   let themeReady = false;
@@ -186,6 +187,12 @@
     };
   }
 
+  async function beginAction(message: string): Promise<void> {
+    actionMessage = message;
+    await tick();
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  }
+
   async function consumeGoogleDriveHandoff(): Promise<boolean> {
     const response = await fetch('/api/auth/google/drive-token', { method: 'POST' });
     if (!response.ok) return false;
@@ -223,6 +230,7 @@
 
   async function connectGoogleDrive() {
     busy = true;
+    await beginAction('Connecting to Google Drive…');
     try {
       await requestGoogleDriveAccess();
       googleDriveReady = true;
@@ -414,6 +422,7 @@
     if (!vaultDocument) throw new Error('Unlock the vault before adding an account');
 
     busy = true;
+    await beginAction('Saving your encrypted vault…');
     try {
       const now = new Date().toISOString();
       const entry: VaultEntry = {
@@ -533,6 +542,7 @@
     if (!vaultDocument || categoryBusy) return false;
 
     categoryBusy = true;
+    await beginAction('Saving category changes…');
     try {
       await persistVaultDocument(nextDocument);
       return true;
@@ -723,6 +733,7 @@
     if (!user || user.authProvider !== 'oauth') return;
 
     busy = true;
+    await beginAction('Preparing your encrypted vault…');
     try {
       const existingServerVault = await fetchServerVault();
       if (existingServerVault) {
@@ -774,6 +785,7 @@
     }
 
     syncBusy = true;
+    await beginAction('Syncing your encrypted vault…');
     try {
       await persistVaultDocument(vaultDocument, { syncDrive: true });
       toast.success('Vault synced to MongoDB and Google Drive.');
@@ -786,6 +798,7 @@
 
   async function loginWithCredential() {
     busy = true;
+    await beginAction('Authenticating…');
     try {
       const nextIdentity = deriveKeyIdentityFromCredential(credentialInput);
       const challengeResponse = await fetch(
@@ -829,6 +842,7 @@
     }
 
     busy = true;
+    await beginAction('Generating your security keys…');
     try {
       const phrase = generateRecoveryPhrase();
       const nextIdentity = deriveKeyIdentity(phrase);
@@ -873,34 +887,40 @@
   }
 
   async function logout() {
-    await fetch('/api/auth/logout', { method: 'POST' });
-    user = null;
-    vault = null;
-    identity = null;
-    vaultKey = null;
-    vaultDocument = null;
-    accountCodes = {};
-    recoveryPhrase = '';
-    privateKeyHex = '';
-    recoveryCredentialsVisible = false;
-    signInOpen = false;
-    addAccountOpen = false;
-    settingsOpen = false;
-    categoryManagerOpen = false;
-    manualEntryOpen = false;
-    activationCodeInput = '';
-    issuerInput = '';
-    accountInput = '';
-    stopQrScanner();
-    unlockScroll();
-    unlocked = false;
-    googleDriveReady = false;
-    driveAccessToken = '';
-    driveAccessTokenExpiresAt = 0;
-    driveFileId = null;
-    lastSyncAt = null;
-    selectedCategory = ALL_CATEGORY;
-    clearEntryDrag();
+    busy = true;
+    await beginAction('Signing out…');
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } finally {
+      user = null;
+      vault = null;
+      identity = null;
+      vaultKey = null;
+      vaultDocument = null;
+      accountCodes = {};
+      recoveryPhrase = '';
+      privateKeyHex = '';
+      recoveryCredentialsVisible = false;
+      signInOpen = false;
+      addAccountOpen = false;
+      settingsOpen = false;
+      categoryManagerOpen = false;
+      manualEntryOpen = false;
+      activationCodeInput = '';
+      issuerInput = '';
+      accountInput = '';
+      stopQrScanner();
+      unlockScroll();
+      unlocked = false;
+      googleDriveReady = false;
+      driveAccessToken = '';
+      driveAccessTokenExpiresAt = 0;
+      driveFileId = null;
+      lastSyncAt = null;
+      selectedCategory = ALL_CATEGORY;
+      clearEntryDrag();
+      busy = false;
+    }
   }
 
   onMount(() => {
@@ -945,7 +965,7 @@
   <meta name="description" content="Two-factor codes generated and stored only on your device." />
 </svelte:head>
 
-<div class="app">
+<div class="app" aria-busy={busy || syncBusy || categoryBusy}>
   <header class="topbar">
     {#if user}
       <span class="wordmark">ZTAuth</span>
@@ -971,7 +991,7 @@
         <button class="icon-button" onclick={openSettings} type="button" aria-label="Settings">
           <Icon name="settings" />
         </button>
-        <button class="icon-button" onclick={logout} type="button" aria-label="Sign out">
+        <button class="icon-button" disabled={busy} onclick={logout} type="button" aria-label="Sign out">
           <Icon name="signout" />
         </button>
       {/if}
@@ -980,6 +1000,13 @@
 
   <main class:centered={!user}>
     <Toaster />
+
+    {#if busy || syncBusy || categoryBusy}
+      <div class="action-overlay" role="status" aria-live="polite" aria-label={actionMessage}>
+        <div class="action-spinner" aria-hidden="true"></div>
+        <span>{actionMessage}</span>
+      </div>
+    {/if}
 
     {#if !user}
       <section class="welcome">
@@ -1823,6 +1850,34 @@
     text-align: center;
   }
 
+  .action-overlay {
+    position: fixed;
+    z-index: 900;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    gap: 0.75rem;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--paper) 72%, transparent);
+    backdrop-filter: blur(7px);
+    -webkit-backdrop-filter: blur(7px);
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-align: center;
+    pointer-events: all;
+  }
+
+  .action-spinner {
+    width: 2rem;
+    height: 2rem;
+    margin: 0 auto;
+    border: 3px solid var(--line-strong);
+    border-top-color: var(--ink);
+    border-radius: var(--r-full);
+    animation: action-spin 0.75s linear infinite;
+  }
+
   .legal-links {
     display: inline-flex;
     gap: 0.9rem;
@@ -1914,6 +1969,12 @@
     to {
       transform: translate(-50%, 0);
       opacity: 1;
+    }
+  }
+
+  @keyframes action-spin {
+    to {
+      transform: rotate(360deg);
     }
   }
 
