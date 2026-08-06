@@ -759,6 +759,7 @@
 
   async function completeOAuthRecovery() {
     if (
+      busy ||
       !user ||
       user.authProvider !== 'oauth' ||
       !pendingOAuthRecovery ||
@@ -1243,7 +1244,7 @@
             <div class="recovery-actions">
               <button
                 class="primary"
-                disabled={busy || (pendingOAuthRecovery !== null && !recoveryPhraseMatches())}
+                disabled={pendingOAuthRecovery !== null && !recoveryPhraseMatches()}
                 onclick={() => void proceedToVault()}
                 type="button"
               >
