@@ -29,7 +29,7 @@
   } from '$lib/shared/types';
   import { parseOtpAuthCode, type OtpEntryDraft } from '$lib/client/otpauth';
   import { generateTotpCode } from '$lib/client/totp';
-  import { createLocalVaultKey, getLocalVaultKey } from '$lib/client/local-vault-key';
+  import { getLocalVaultKey, saveLocalVaultKey } from '$lib/client/local-vault-key';
   import {
     GOOGLE_DRIVE_SCOPE,
     readGoogleDriveVault,
@@ -79,8 +79,10 @@
   let lastSyncAt: string | null = null;
   let credentialInput = '';
   let recoveryPhrase = '';
+  let recoveryPhraseInput = '';
   let privateKeyHex = '';
   let recoveryCredentialsVisible = false;
+  let pendingOAuthRecovery: 'create' | 'migrate' | null = null;
   let signInOpen = false;
   let addAccountOpen = false;
   let settingsOpen = false;
@@ -161,6 +163,10 @@
 
   function normalizeCategoryName(value: string): string {
     return value.trim().replace(/\s+/g, ' ').slice(0, 32);
+  }
+
+  function normalizeRecoveryPhrase(value: string): string {
+    return value.trim().replace(/\s+/g, ' ');
   }
 
   function categoryForEntry(entry: VaultEntry): string {
@@ -292,7 +298,10 @@
     return { revision: result.revision, updatedAt: result.updatedAt };
   }
 
-  async function loadVault(keyIdentity: KeyIdentity | null = identity) {
+  async function loadVault(
+    keyIdentity: KeyIdentity | null = identity,
+    recoveryPhraseOverride = ''
+  ) {
     vault = await fetchServerVault();
     driveFileId = null;
 
@@ -312,8 +321,9 @@
     unlocked = false;
 
     let nextVaultKey: CryptoKey | null = null;
-    if (vault?.envelope.wrappedVaultKey && keyIdentity) {
-      nextVaultKey = await unwrapVaultKey(vault.envelope.wrappedVaultKey, keyIdentity.recoveryPhrase);
+    const recoveryCredential = keyIdentity?.recoveryPhrase ?? normalizeRecoveryPhrase(recoveryPhraseOverride);
+    if (vault?.envelope.wrappedVaultKey && recoveryCredential) {
+      nextVaultKey = await unwrapVaultKey(vault.envelope.wrappedVaultKey, recoveryCredential);
     } else if (vault && user?.authProvider === 'oauth' && !vault.envelope.wrappedVaultKey) {
       nextVaultKey = await getLocalVaultKey(user.userId);
     }
@@ -323,6 +333,13 @@
       vaultDocument = await decryptVault(vault.envelope, nextVaultKey);
       unlocked = true;
       await refreshAccountCodes();
+
+      if (user?.authProvider === 'oauth' && !vault.envelope.wrappedVaultKey) {
+        recoveryPhrase = generateRecoveryPhrase();
+        recoveryPhraseInput = '';
+        pendingOAuthRecovery = 'migrate';
+        recoveryCredentialsVisible = true;
+      }
     }
   }
 
@@ -723,7 +740,88 @@
     unlockScroll();
   }
 
-  function proceedToVault() {
+  function recoveryPhraseMatches(): boolean {
+    return normalizeRecoveryPhrase(recoveryPhraseInput) === normalizeRecoveryPhrase(recoveryPhrase);
+  }
+
+  async function syncGoogleDriveEnvelope(envelope: EncryptedVaultEnvelope, revision: number): Promise<void> {
+    const accessToken = await requestGoogleDriveAccess();
+    googleDriveReady = true;
+    if (!driveFileId) {
+      const existing = await readGoogleDriveVault(accessToken);
+      driveFileId = existing?.fileId ?? null;
+    }
+    const driveSaved = await writeGoogleDriveVault(accessToken, driveFileId, envelope, revision);
+    markSyncCompleted();
+    driveFileId = driveSaved.fileId;
+  }
+
+  async function completeOAuthRecovery() {
+    if (
+      !user ||
+      user.authProvider !== 'oauth' ||
+      !pendingOAuthRecovery ||
+      !vaultKey ||
+      !vaultDocument ||
+      !recoveryPhrase
+    ) {
+      return;
+    }
+    if (!recoveryPhraseMatches()) {
+      toast.error('Enter the recovery phrase exactly as shown to continue.');
+      return;
+    }
+
+    const recoveryType = pendingOAuthRecovery;
+    busy = true;
+    await beginAction(recoveryType === 'create' ? 'Securing your encrypted vault…' : 'Adding vault recovery…');
+    try {
+      const nextVaultKey = recoveryType === 'create' ? vaultKey : await generateVaultKey();
+      const envelope = await encryptVault(normalizeVaultDocument(vaultDocument), nextVaultKey);
+      envelope.wrappedVaultKey = await wrapVaultKey(nextVaultKey, recoveryPhrase);
+      envelope.recoveryAlgorithm = 'HKDF-SHA-256-AES-KW';
+
+      const saved = await writeServerVault(envelope, vault?.revision ?? 0);
+      vault = { revision: saved.revision, updatedAt: saved.updatedAt, envelope };
+      vaultKey = nextVaultKey;
+      vaultDocument = normalizeVaultDocument(vaultDocument);
+      unlocked = true;
+      await saveLocalVaultKey(user.userId, nextVaultKey);
+
+      let driveSyncCompleted = true;
+      try {
+        await syncGoogleDriveEnvelope(envelope, saved.revision);
+      } catch (caught) {
+        driveSyncCompleted = false;
+        googleDriveReady = false;
+        toast.error(
+          caught instanceof Error
+            ? `Vault recovery saved. Google Drive sync still needs attention: ${caught.message}`
+            : 'Vault recovery saved, but Google Drive sync could not be completed.'
+        );
+      }
+
+      pendingOAuthRecovery = null;
+      recoveryCredentialsVisible = false;
+      recoveryPhrase = '';
+      recoveryPhraseInput = '';
+      if (driveSyncCompleted) {
+        toast.success(
+          recoveryType === 'create' ? 'Vault created and synced with recovery enabled.' : 'Vault recovery enabled and synced.'
+        );
+      }
+    } catch (caught) {
+      toast.error(caught instanceof Error ? caught.message : 'Unable to enable vault recovery');
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function proceedToVault() {
+    if (pendingOAuthRecovery) {
+      await completeOAuthRecovery();
+      return;
+    }
     recoveryCredentialsVisible = false;
     recoveryPhrase = '';
     privateKeyHex = '';
@@ -754,18 +852,16 @@
         return;
       }
 
-      const localKey = await createLocalVaultKey(user.userId);
-      const envelope = await encryptVault(createEmptyVault(), localKey);
-      const saved = await writeServerVault(envelope, 0);
-      const driveSaved = await writeGoogleDriveVault(accessToken, null, envelope, saved.revision);
-      markSyncCompleted();
-      driveFileId = driveSaved.fileId;
-      vault = { revision: saved.revision, updatedAt: saved.updatedAt, envelope };
+      const localKey = await generateVaultKey();
+      await saveLocalVaultKey(user.userId, localKey);
       vaultKey = localKey;
-      vaultDocument = await decryptVault(envelope, localKey);
+      vaultDocument = createEmptyVault();
       unlocked = true;
       await refreshAccountCodes();
-      toast.success('MongoDB vault created and mirrored to Google Drive.');
+      recoveryPhrase = generateRecoveryPhrase();
+      recoveryPhraseInput = '';
+      pendingOAuthRecovery = 'create';
+      recoveryCredentialsVisible = true;
     } catch (caught) {
       toast.error(caught instanceof Error ? caught.message : 'Unable to create vault');
     } finally {
@@ -783,6 +879,10 @@
       toast.error('Create and unlock your vault before syncing.');
       return;
     }
+    if (!vault.envelope.wrappedVaultKey) {
+      toast.error('Save and confirm your recovery phrase before syncing.');
+      return;
+    }
 
     syncBusy = true;
     await beginAction('Syncing your encrypted vault…');
@@ -793,6 +893,26 @@
       toast.error(caught instanceof Error ? caught.message : 'Unable to sync Google Drive');
     } finally {
       syncBusy = false;
+    }
+  }
+
+  async function unlockOAuthVaultWithRecovery() {
+    if (!user || user.authProvider !== 'oauth' || !recoveryPhraseInput.trim()) return;
+
+    busy = true;
+    await beginAction('Unlocking your encrypted vault…');
+    try {
+      await loadVault(null, recoveryPhraseInput);
+      if (!unlocked) throw new Error('The recovery phrase did not unlock this vault');
+      recoveryPhraseInput = '';
+      toast.success('Vault unlocked.');
+    } catch (caught) {
+      vaultKey = null;
+      vaultDocument = null;
+      unlocked = false;
+      toast.error(caught instanceof Error ? caught.message : 'Unable to unlock vault');
+    } finally {
+      busy = false;
     }
   }
 
@@ -899,8 +1019,10 @@
       vaultDocument = null;
       accountCodes = {};
       recoveryPhrase = '';
+      recoveryPhraseInput = '';
       privateKeyHex = '';
       recoveryCredentialsVisible = false;
+      pendingOAuthRecovery = null;
       signInOpen = false;
       addAccountOpen = false;
       settingsOpen = false;
@@ -1073,18 +1195,58 @@
               </button>
             </form>
           </div>
+        {:else if recoveryCredentialsVisible}
+          <div class="panel">
+            <h2>{pendingOAuthRecovery ? 'Secure your Google vault' : 'Save your recovery phrase'}</h2>
+            <p class="tagline">
+              {pendingOAuthRecovery
+                ? 'Write this phrase down and keep it offline. It is the only way to unlock this vault in a new browser.'
+                : "You'll need this to sign in again. It won't be shown again."}
+            </p>
+            <ol class="phrase-grid">
+              {#each recoveryPhrase.trim().split(/\s+/) as word, index (index)}
+                <li><span class="word-index">{index + 1}</span>{word}</li>
+              {/each}
+            </ol>
+            {#if pendingOAuthRecovery}
+              <label>
+                Confirm recovery phrase
+                <textarea
+                  bind:value={recoveryPhraseInput}
+                  rows="4"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="Enter all 24 words in order"
+                ></textarea>
+              </label>
+            {/if}
+            {#if privateKeyHex}
+              <details class="private-key">
+                <summary>Show private key</summary>
+                <p>{privateKeyHex}</p>
+              </details>
+            {/if}
+            <button
+              class="primary"
+              disabled={busy || (pendingOAuthRecovery !== null && !recoveryPhraseMatches())}
+              onclick={() => void proceedToVault()}
+              type="button"
+            >
+              {pendingOAuthRecovery ? 'Confirm and continue' : 'Continue'}
+            </button>
+          </div>
         {:else if !vault}
           <div class="panel center">
             {#if user.authProvider === 'oauth' && !googleDriveReady}
               <h2>Connect Google Drive</h2>
-              <p class="tagline">Your vault is encrypted in this browser and synced to a private Google Drive app-data file. The app server does not store the plaintext vault.</p>
+              <p class="tagline">Google Drive stores only your encrypted vault. You will create a recovery phrase before the first sync so another browser can unlock it.</p>
               <button class="primary" disabled={busy} onclick={() => void connectGoogleDrive()} type="button">
                 {busy ? 'Connecting…' : 'Connect Google Drive'}
               </button>
             {:else}
               <h2>Set up your vault</h2>
               {#if user.authProvider === 'oauth'}
-                <p class="tagline">Your Google account protects access, while the vault key stays in this browser. No recovery phrase or private key is created.</p>
+                <p class="tagline">Google sign-in protects account access. A recovery phrase will wrap your vault key locally before it is synced.</p>
               {/if}
               <button class="primary" disabled={busy} onclick={createNewVault} type="button">
                 {busy ? 'Creating…' : 'Create vault'}
@@ -1093,23 +1255,28 @@
           </div>
         {:else if user.authProvider === 'oauth' && !unlocked}
           <div class="panel center">
-            <h2>Vault key unavailable</h2>
-            <p class="tagline">This Google vault was created in another browser or after local browser data was cleared. It has no recovery phrase or private key.</p>
-          </div>
-        {:else if recoveryCredentialsVisible}
-          <div class="panel">
-            <h2>Save your recovery phrase</h2>
-            <p class="tagline">You'll need this to sign in again. It won't be shown again.</p>
-            <ol class="phrase-grid">
-              {#each recoveryPhrase.trim().split(/\s+/) as word, index (index)}
-                <li><span class="word-index">{index + 1}</span>{word}</li>
-              {/each}
-            </ol>
-            <details class="private-key">
-              <summary>Show private key</summary>
-              <p>{privateKeyHex}</p>
-            </details>
-            <button class="primary" onclick={proceedToVault} type="button">Continue</button>
+            {#if vault.envelope.wrappedVaultKey}
+              <h2>Unlock your Google vault</h2>
+              <p class="tagline">Enter the recovery phrase saved when this vault was created. Google sign-in alone cannot decrypt the vault.</p>
+              <form class="stack" onsubmit={(event) => { event.preventDefault(); void unlockOAuthVaultWithRecovery(); }}>
+                <label>
+                  Recovery phrase
+                  <textarea
+                    bind:value={recoveryPhraseInput}
+                    rows="4"
+                    autocomplete="off"
+                    spellcheck="false"
+                    placeholder="24-word recovery phrase"
+                  ></textarea>
+                </label>
+                <button class="primary" disabled={busy || !recoveryPhraseInput.trim()} type="submit">
+                  {busy ? 'Unlocking…' : 'Unlock vault'}
+                </button>
+              </form>
+            {:else}
+              <h2>Vault key unavailable</h2>
+              <p class="tagline">This Google vault was created in another browser or after local browser data was cleared. It has no recovery phrase or private key.</p>
+            {/if}
           </div>
         {:else}
           <div class="category-toolbar">
@@ -1303,13 +1470,13 @@
       {#if user?.authProvider === 'oauth'}
         <button
           class="primary"
-          disabled={syncBusy || !vaultDocument || !vaultKey}
+          disabled={syncBusy || !vaultDocument || !vaultKey || !vault?.envelope.wrappedVaultKey}
           onclick={() => void forceSync()}
           type="button"
         >
           {syncBusy ? 'Syncing…' : 'Force sync'}
         </button>
-        <p class="settings-note">Saves the encrypted vault to MongoDB and uploads a mirror to Google Drive.</p>
+        <p class="settings-note">Saves the encrypted vault to MongoDB and uploads a mirror to Google Drive after recovery is enabled.</p>
       {:else}
         <p class="settings-note">Google Drive sync is only available for Google-authenticated accounts.</p>
       {/if}

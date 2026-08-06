@@ -28,6 +28,18 @@ describe('vault crypto', () => {
     await expect(unwrapVaultKey(wrapped, generateRecoveryPhrase())).rejects.toThrow();
   });
 
+  it('supports recovery-wrapped envelopes for browser-independent vault unlock', async () => {
+    const phrase = generateRecoveryPhrase();
+    const key = await generateVaultKey();
+    const envelope = await encryptVault(createEmptyVault(), key);
+    envelope.wrappedVaultKey = await wrapVaultKey(key, phrase);
+    envelope.recoveryAlgorithm = 'HKDF-SHA-256-AES-KW';
+
+    const recoveredKey = await unwrapVaultKey(envelope.wrappedVaultKey, phrase);
+    await expect(decryptVault(envelope, recoveredKey)).resolves.toEqual(createEmptyVault());
+    expect(envelope.recoveryAlgorithm).toBe('HKDF-SHA-256-AES-KW');
+  });
+
   it('rejects tampered ciphertext', async () => {
     const key = await generateVaultKey();
     const envelope = await encryptVault(createEmptyVault(), key);
@@ -35,4 +47,3 @@ describe('vault crypto', () => {
     await expect(decryptVault(envelope, key)).rejects.toThrow();
   });
 });
-
