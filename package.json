@@ -1,0 +1,13 @@
+{
+  "name": "zerotrust-authenticator",
+  "private": true,
+  "packageManager": "pnpm@11.17.0",
+  "scripts": {
+    "dev": "pnpm --filter authenticator-web dev",
+    "build": "pnpm --filter authenticator-web build",
+    "check": "pnpm --filter authenticator-web check",
+    "test": "pnpm --filter authenticator-web test",
+    "test:integration": "pnpm --filter authenticator-web test:integration",
+    "test:watch": "pnpm --filter authenticator-web test:watch"
+  }
+}

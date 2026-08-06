@@ -1,0 +1,34 @@
+{
+  "name": "authenticator-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run --exclude src/**/*.integration.test.ts",
+    "test:integration": "vitest run src/lib/server/storage/mongodb.integration.test.ts",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@lucide/svelte": "^1.28.0",
+    "@noble/curves": "^2.2.0",
+    "@noble/post-quantum": "^0.6.1",
+    "@scure/bip39": "^2.2.0",
+    "@sveltejs/kit": "^2.70.2",
+    "@zxing/browser": "^0.2.1",
+    "jose": "^6.2.8",
+    "mongodb": "^7.5.0",
+    "svelte": "^5.56.8"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-node": "^5.5.7",
+    "@sveltejs/vite-plugin-svelte": "^7.2.0",
+    "@types/node": "^26.1.2",
+    "svelte-check": "^4.7.4",
+    "typescript": "^6.0.3",
+    "vite": "^8.2.0",
+    "vitest": "^4.1.10"
+  }
+}

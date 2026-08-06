@@ -1,0 +1,90 @@
+services:
+  authenticator:
+    build: .
+    expose:
+      - "3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}
+      COOKIE_SECURE: "true"
+      MONGODB_URI: mongodb://${MONGO_APP_USERNAME:?Set MONGO_APP_USERNAME in .env}:${MONGO_APP_PASSWORD:?Set MONGO_APP_PASSWORD in .env}@mongodb:27017/zerotrust_authenticator?authSource=zerotrust_authenticator
+      MONGODB_DB: zerotrust_authenticator
+      MONGODB_CHECKPOINT_URI: mongodb://${MONGO_CHECKPOINT_USERNAME:?Set MONGO_CHECKPOINT_USERNAME in .env}:${MONGO_CHECKPOINT_PASSWORD:?Set MONGO_CHECKPOINT_PASSWORD in .env}@mongodb-integrity:27017/zerotrust_authenticator_integrity?authSource=zerotrust_authenticator_integrity
+      MONGODB_CHECKPOINT_DB: zerotrust_authenticator_integrity
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?Set DATA_ENCRYPTION_KEY in .env}
+      OAUTH_REDIRECT_URI: ${OAUTH_REDIRECT_URI:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      VAULT_MAX_BYTES: ${VAULT_MAX_BYTES:-65536}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      mongodb-integrity:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget --spider --quiet http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      authenticator:
+        condition: service_healthy
+    restart: unless-stopped
+
+  mongodb:
+    # MongoDB 8.x currently cannot start on Linux kernels 6.19 through 7.0.13.
+    image: mongo:7.0
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?Set MONGO_ROOT_USERNAME in .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD in .env}
+      MONGO_APP_USERNAME: ${MONGO_APP_USERNAME:?Set MONGO_APP_USERNAME in .env}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?Set MONGO_APP_PASSWORD in .env}
+      MONGO_APP_DB: zerotrust_authenticator
+    volumes:
+      - mongodb-data:/data/db
+      - ./docker/mongo-init.js:/docker-entrypoint-initdb.d/01-create-app-user.js:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --username \"$$MONGO_INITDB_ROOT_USERNAME\" --password \"$$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval \"db.adminCommand({ ping: 1 }).ok\" localhost:27017/test"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  mongodb-integrity:
+    image: mongo:7.0
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?Set MONGO_ROOT_USERNAME in .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD in .env}
+      MONGO_APP_USERNAME: ${MONGO_CHECKPOINT_USERNAME:?Set MONGO_CHECKPOINT_USERNAME in .env}
+      MONGO_APP_PASSWORD: ${MONGO_CHECKPOINT_PASSWORD:?Set MONGO_CHECKPOINT_PASSWORD in .env}
+      MONGO_APP_DB: zerotrust_authenticator_integrity
+    volumes:
+      - mongodb-integrity-data:/data/db
+      - ./docker/mongo-init.js:/docker-entrypoint-initdb.d/01-create-app-user.js:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --username \"$$MONGO_INITDB_ROOT_USERNAME\" --password \"$$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval \"db.adminCommand({ ping: 1 }).ok\" localhost:27017/test"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  mongodb-data:
+  mongodb-integrity-data:
+  caddy-data:
+  caddy-config:

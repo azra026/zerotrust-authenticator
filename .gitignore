@@ -1,0 +1,25 @@
+# Local product and planning material
+PRODUCT_DESCRIPTION.md
+
+# Local environment files
+.env
+.env.*
+!.env.example
+
+# Codebase-memory generated artifacts
+.codebase-memory/
+
+# Dependencies and build output
+node_modules/
+web/node_modules/
+web/.svelte-kit/
+web/build/
+web/.env
+web/.env.*
+!web/.env.example
+
+# Runtime data and secrets
+data/
+web/data/
+*.log
+.DS_Store

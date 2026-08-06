@@ -1,0 +1,8 @@
+{
+	email hello@azralabs.tech
+}
+
+{$APP_DOMAIN} {
+	encode gzip
+	reverse_proxy authenticator:3000
+}
