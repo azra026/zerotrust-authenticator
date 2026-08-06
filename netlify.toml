@@ -4,3 +4,4 @@
 
 [build.environment]
   NODE_VERSION = "24"
+  PUBLIC_DEPLOYED_WITH_NETLIFY = "true"

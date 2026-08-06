@@ -4,8 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
-    "build": "vite build",
-    "build:node": "GCP_BUILDPACKS=1 vite build",
+    "build": "PUBLIC_DEPLOYED_WITH_NETLIFY=${PUBLIC_DEPLOYED_WITH_NETLIFY:-false} vite build",
+    "build:node": "PUBLIC_DEPLOYED_WITH_NETLIFY=${PUBLIC_DEPLOYED_WITH_NETLIFY:-false} GCP_BUILDPACKS=1 vite build",
     "preview": "vite preview",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run --exclude src/**/*.integration.test.ts",

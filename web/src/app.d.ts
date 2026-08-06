@@ -30,4 +30,8 @@ declare global {
   }
 }
 
+declare module '$env/static/public' {
+  export const PUBLIC_DEPLOYED_WITH_NETLIFY: string;
+}
+
 export {};
