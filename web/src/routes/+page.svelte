@@ -987,6 +987,16 @@
           <span class="theme-icon-placeholder" aria-hidden="true"></span>
         {/if}
       </button>
+      <a
+        class="icon-button"
+        href="https://github.com/azra026/zerotrust-authenticator"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Open ZTAuth on GitHub"
+        title="Open ZTAuth on GitHub"
+      >
+        <Icon name="github" />
+      </a>
       {#if user}
         <button class="icon-button" onclick={openSettings} type="button" aria-label="Settings">
           <Icon name="settings" />
@@ -1573,6 +1583,7 @@
     background: none;
     color: var(--ink);
     cursor: pointer;
+    text-decoration: none;
   }
 
   .theme-icon-placeholder {
@@ -1859,7 +1870,8 @@
     flex-wrap: wrap;
     justify-content: center;
     gap: 0.45rem 0.9rem;
-    padding: 0.35rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom));
+    padding: 0.7rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
     color: var(--mute);
     font-size: 0.72rem;
     text-align: center;
