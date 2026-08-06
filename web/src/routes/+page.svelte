@@ -1180,6 +1180,12 @@
           </div>
         {/if}
       </section>
+      {#if !signInOpen}
+        <p class="homepage-purpose">
+          ZTAuth is a privacy-first authenticator that generates two-factor codes and stores your encrypted vault.
+          Google sign-in is used for account access, and optional Google Drive sync stores only the encrypted vault.
+        </p>
+      {/if}
     {:else}
       <section class="stage">
         {#if user.authProvider === 'key' && (!identity || !unlocked)}
@@ -1196,7 +1202,7 @@
             </form>
           </div>
         {:else if recoveryCredentialsVisible}
-          <div class="panel">
+          <div class="panel recovery-panel">
             <h2>{pendingOAuthRecovery ? 'Secure your Google vault' : 'Save your recovery phrase'}</h2>
             <p class="tagline">
               {pendingOAuthRecovery
@@ -1226,14 +1232,19 @@
                 <p>{privateKeyHex}</p>
               </details>
             {/if}
-            <button
-              class="primary"
-              disabled={busy || (pendingOAuthRecovery !== null && !recoveryPhraseMatches())}
-              onclick={() => void proceedToVault()}
-              type="button"
-            >
-              {pendingOAuthRecovery ? 'Confirm and continue' : 'Continue'}
-            </button>
+            {#if pendingOAuthRecovery && recoveryPhraseInput.trim() && !recoveryPhraseMatches()}
+              <p class="recovery-note">The phrase must match all 24 words in the displayed order.</p>
+            {/if}
+            <div class="recovery-actions">
+              <button
+                class="primary"
+                disabled={busy || (pendingOAuthRecovery !== null && !recoveryPhraseMatches())}
+                onclick={() => void proceedToVault()}
+                type="button"
+              >
+                {pendingOAuthRecovery ? 'Confirm and continue' : 'Continue'}
+              </button>
+            </div>
           </div>
         {:else if !vault}
           <div class="panel center">
@@ -1258,7 +1269,7 @@
             {#if vault.envelope.wrappedVaultKey}
               <h2>Unlock your Google vault</h2>
               <p class="tagline">Enter the recovery phrase saved when this vault was created. Google sign-in alone cannot decrypt the vault.</p>
-              <form class="stack" onsubmit={(event) => { event.preventDefault(); void unlockOAuthVaultWithRecovery(); }}>
+              <form class="stack recovery-unlock-form" onsubmit={(event) => { event.preventDefault(); void unlockOAuthVaultWithRecovery(); }}>
                 <label>
                   Recovery phrase
                   <textarea
@@ -1269,9 +1280,11 @@
                     placeholder="24-word recovery phrase"
                   ></textarea>
                 </label>
-                <button class="primary" disabled={busy || !recoveryPhraseInput.trim()} type="submit">
-                  {busy ? 'Unlocking…' : 'Unlock vault'}
-                </button>
+                <div class="recovery-actions">
+                  <button class="primary" disabled={busy || !recoveryPhraseInput.trim()} type="submit">
+                    {busy ? 'Unlocking…' : 'Unlock vault'}
+                  </button>
+                </div>
               </form>
             {:else}
               <h2>Vault key unavailable</h2>
@@ -1367,11 +1380,6 @@
       <Icon name="plus" size={24} />
     </button>
   {/if}
-
-  <p class="homepage-purpose">
-    ZTAuth is a privacy-first authenticator that generates two-factor codes and stores your encrypted vault.
-    Google sign-in is used for account access, and optional Google Drive sync stores only the encrypted vault.
-  </p>
 
   <footer class="site-footer">
     <nav class="legal-links" aria-label="Legal pages">
@@ -1765,6 +1773,36 @@
     padding: 1.25rem;
     border: 1px solid var(--line);
     border-radius: var(--r-lg);
+  }
+
+  .recovery-panel {
+    width: 100%;
+    max-width: 420px;
+    box-sizing: border-box;
+    margin: 0 auto;
+  }
+
+  .recovery-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding-top: 0.75rem;
+    background: var(--paper);
+  }
+
+  .recovery-actions .primary {
+    width: 100%;
+  }
+
+  .recovery-unlock-form {
+    max-width: 420px;
+  }
+
+  .recovery-note {
+    margin: 0;
+    color: var(--error);
+    font-size: 0.78rem;
+    line-height: 1.4;
   }
 
   .panel.center {
