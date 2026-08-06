@@ -39,6 +39,7 @@
   import { theme } from '$lib/client/theme.svelte';
   import { toast } from '$lib/client/toast.svelte';
   import Toaster from '$lib/components/Toaster.svelte';
+  import { formatVaultRevision } from '$lib/shared/vault-revision';
 
   type User = {
     userId: string;
@@ -262,9 +263,14 @@
     envelope: EncryptedVaultEnvelope,
     expectedRevision: number
   ): Promise<{ revision: number; updatedAt: string }> {
+    const revisionHeader = formatVaultRevision(expectedRevision);
     const response = await fetch('/api/vault', {
       method: 'PUT',
-      headers: { 'content-type': 'application/json', 'if-match': String(expectedRevision) },
+      headers: {
+        'content-type': 'application/json',
+        'if-match': revisionHeader,
+        'x-vault-revision': revisionHeader
+      },
       body: JSON.stringify({ envelope })
     });
     const result = (await response.json().catch(() => ({}))) as {
@@ -848,7 +854,11 @@
       envelope.recoveryAlgorithm = 'HKDF-SHA-256-AES-KW';
       const vaultResponse = await fetch('/api/vault', {
         method: 'PUT',
-        headers: { 'content-type': 'application/json', 'if-match': '0' },
+        headers: {
+          'content-type': 'application/json',
+          'if-match': '0',
+          'x-vault-revision': '0'
+        },
         body: JSON.stringify({ envelope })
       });
       const vaultResult = (await vaultResponse.json().catch(() => ({}))) as { error?: string };

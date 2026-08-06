@@ -5,6 +5,7 @@ import { errorResponse, parseJsonBody, requireUser } from '$lib/server/http';
 import { getStorage } from '$lib/server/storage';
 import { isValidEnvelope } from '$lib/server/storage/validation';
 import type { EncryptedVaultEnvelope } from '$lib/shared/types';
+import { parseVaultRevisionHeaders } from '$lib/shared/vault-revision';
 import type { RequestEvent } from '@sveltejs/kit';
 
 function serverHash(envelope: EncryptedVaultEnvelope): string {
@@ -37,10 +38,9 @@ export async function PUT(event) {
 
   if (!isValidEnvelope(body.envelope)) return errorResponse('Invalid encrypted vault envelope', 422);
 
-  const header = event.request.headers.get('if-match')?.replaceAll('"', '');
-  const expectedRevision = Number(header);
-  if (!Number.isInteger(expectedRevision) || expectedRevision < 0) {
-    return errorResponse('If-Match must contain the expected vault revision', 428);
+  const expectedRevision = parseVaultRevisionHeaders(event.request.headers);
+  if (expectedRevision === null) {
+    return errorResponse('If-Match or X-Vault-Revision must contain the expected vault revision', 428);
   }
 
   const envelope = body.envelope;
