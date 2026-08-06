@@ -1859,7 +1859,8 @@
     flex-wrap: wrap;
     justify-content: center;
     gap: 0.45rem 0.9rem;
-    padding: 0.35rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom));
+    padding: 0.7rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
     color: var(--mute);
     font-size: 0.72rem;
     text-align: center;
