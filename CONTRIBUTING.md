@@ -47,6 +47,8 @@ The CI workflow runs type checks, unit tests, MongoDB integration tests, and the
 
 ## Pull request requirements
 
+Use the repository pull request template and use an unscoped Conventional Commit title such as `fix: reject stale vault revisions`.
+
 Each pull request should explain:
 
 - What changed and why.
