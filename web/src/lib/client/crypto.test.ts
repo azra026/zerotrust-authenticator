@@ -17,6 +17,16 @@ describe('vault crypto', () => {
     expect(isValidRecoveryPhrase(phrase)).toBe(true);
   });
 
+  it('normalizes case and copied list numbering in recovery phrases', () => {
+    const phrase = generateRecoveryPhrase();
+    const copiedList = phrase
+      .split(' ')
+      .map((word, index) => `${index + 1}. ${word.toUpperCase()}`)
+      .join('\n');
+
+    expect(isValidRecoveryPhrase(copiedList)).toBe(true);
+  });
+
   it('wraps and unwraps the vault key with the recovery phrase', async () => {
     const phrase = generateRecoveryPhrase();
     const key = await generateVaultKey();

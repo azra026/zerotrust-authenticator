@@ -2,7 +2,7 @@ import { ed25519 } from '@noble/curves/ed25519.js';
 import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 import { entropyToMnemonic, mnemonicToEntropy } from '@scure/bip39';
 import { wordlist } from '@scure/bip39/wordlists/english.js';
-import { base64UrlToBytes, bytesToBase64Url, isValidRecoveryPhrase } from './crypto';
+import { base64UrlToBytes, bytesToBase64Url, isValidRecoveryPhrase, normalizeRecoveryPhrase } from './crypto';
 
 export interface KeyIdentity {
   recoveryPhrase: string;
@@ -50,7 +50,7 @@ function identityFromPrivateKey(privateKey: Uint8Array): KeyIdentity {
 }
 
 export function deriveKeyIdentity(phrase: string): KeyIdentity {
-  const recoveryPhrase = phrase.trim().replace(/\s+/g, ' ');
+  const recoveryPhrase = normalizeRecoveryPhrase(phrase);
   if (!isValidRecoveryPhrase(recoveryPhrase)) throw new Error('Invalid recovery phrase');
   const identity = identityFromPrivateKey(mnemonicToEntropy(recoveryPhrase, wordlist));
   return { ...identity, recoveryPhrase };
@@ -61,7 +61,7 @@ export function deriveKeyIdentityFromPrivateKey(privateKey: string): KeyIdentity
 }
 
 export function deriveKeyIdentityFromCredential(credential: string): KeyIdentity {
-  const normalized = credential.trim().replace(/\s+/g, ' ');
+  const normalized = normalizeRecoveryPhrase(credential);
   return isValidRecoveryPhrase(normalized)
     ? deriveKeyIdentity(normalized)
     : deriveKeyIdentityFromPrivateKey(credential);

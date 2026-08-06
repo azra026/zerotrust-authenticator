@@ -17,6 +17,7 @@
     encryptVault,
     generateRecoveryPhrase,
     generateVaultKey,
+    normalizeRecoveryPhrase,
     unwrapVaultKey,
     wrapVaultKey
   } from '$lib/client/crypto';
@@ -163,10 +164,6 @@
 
   function normalizeCategoryName(value: string): string {
     return value.trim().replace(/\s+/g, ' ').slice(0, 32);
-  }
-
-  function normalizeRecoveryPhrase(value: string): string {
-    return value.trim().replace(/\s+/g, ' ');
   }
 
   function categoryForEntry(entry: VaultEntry): string {
@@ -744,6 +741,10 @@
     return normalizeRecoveryPhrase(recoveryPhraseInput) === normalizeRecoveryPhrase(recoveryPhrase);
   }
 
+  function recoveryPhraseWordCount(value: string): number {
+    return normalizeRecoveryPhrase(value).split(' ').filter(Boolean).length;
+  }
+
   async function syncGoogleDriveEnvelope(envelope: EncryptedVaultEnvelope, revision: number): Promise<void> {
     const accessToken = await requestGoogleDriveAccess();
     googleDriveReady = true;
@@ -1211,7 +1212,7 @@
             </p>
             <ol class="phrase-grid">
               {#each recoveryPhrase.trim().split(/\s+/) as word, index (index)}
-                <li><span class="word-index">{index + 1}</span>{word}</li>
+                <li><span class="word-index">{index + 1}</span>{' '}{word}</li>
               {/each}
             </ol>
             {#if pendingOAuthRecovery}
@@ -1232,8 +1233,12 @@
                 <p>{privateKeyHex}</p>
               </details>
             {/if}
-            {#if pendingOAuthRecovery && recoveryPhraseInput.trim() && !recoveryPhraseMatches()}
-              <p class="recovery-note">The phrase must match all 24 words in the displayed order.</p>
+            {#if pendingOAuthRecovery && recoveryPhraseInput.trim()}
+              <p class:recovery-valid={recoveryPhraseMatches()} class="recovery-note">
+                {recoveryPhraseMatches()
+                  ? 'Phrase confirmed.'
+                  : `${recoveryPhraseWordCount(recoveryPhraseInput)}/24 words entered. Use the same words in the displayed order.`}
+              </p>
             {/if}
             <div class="recovery-actions">
               <button
@@ -1803,6 +1808,10 @@
     color: var(--error);
     font-size: 0.78rem;
     line-height: 1.4;
+  }
+
+  .recovery-note.recovery-valid {
+    color: var(--success);
   }
 
   .panel.center {

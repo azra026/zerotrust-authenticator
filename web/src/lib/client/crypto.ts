@@ -36,12 +36,22 @@ export function generateRecoveryPhrase(): string {
   return generateMnemonic(wordlist, 256);
 }
 
+export function normalizeRecoveryPhrase(phrase: string): string {
+  return phrase
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => word.replace(/^\d{1,2}[.)]?(?=[a-zA-Z])/, '').toLowerCase())
+    .filter((word) => word && !/^\d{1,2}[.)]?$/.test(word))
+    .join(' ');
+}
+
 export function isValidRecoveryPhrase(phrase: string): boolean {
-  return validateMnemonic(phrase.trim().replace(/\s+/g, ' '), wordlist);
+  return validateMnemonic(normalizeRecoveryPhrase(phrase), wordlist);
 }
 
 async function deriveRecoveryWrappingKey(phrase: string): Promise<CryptoKey> {
-  const normalized = phrase.trim().replace(/\s+/g, ' ');
+  const normalized = normalizeRecoveryPhrase(phrase);
   if (!isValidRecoveryPhrase(normalized)) throw new Error('Invalid recovery phrase');
 
   const entropy = mnemonicToEntropy(normalized, wordlist);
