@@ -1010,7 +1010,9 @@
 
     {#if !user}
       <section class="welcome">
-        <div class="mark"><Icon name="lock" size={26} /></div>
+        <div class="mark">
+          <img class="brand-logo" src="/zt-auth-logo.svg" alt="" aria-hidden="true" />
+        </div>
         <h1>ZTAuth</h1>
         <p class="security-note"><Icon name="shield-check" size={16} /> Key-account authentication uses post-quantum cryptography.</p>
 
@@ -1428,9 +1430,16 @@
     place-items: center;
     width: 80px;
     height: 80px;
-    border-radius: var(--r-full);
-    background: var(--ink);
-    color: var(--paper);
+  }
+
+  .brand-logo {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  :global(:root[data-theme='dark']) .brand-logo {
+    filter: invert(1);
   }
 
   .stack {
