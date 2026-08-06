@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount, tick } from 'svelte';
   import { browser } from '$app/environment';
+  import { PUBLIC_DEPLOYED_WITH_NETLIFY } from '$env/static/public';
   import type { IScannerControls } from '@zxing/browser';
   import Icon from '$lib/components/Icon.svelte';
   import AccountRow from '$lib/components/AccountRow.svelte';
@@ -1151,6 +1152,14 @@
     </button>
   {/if}
 
+  {#if PUBLIC_DEPLOYED_WITH_NETLIFY === 'true'}
+    <footer class="site-footer">
+      <a href="https://www.netlify.com/" target="_blank" rel="noopener noreferrer">
+        Deployed with Netlify
+      </a>
+    </footer>
+  {/if}
+
   {#if addAccountOpen}
     <button class="sheet-backdrop" type="button" aria-label="Close" onclick={closeAddAccount}></button>
     <div class="sheet" role="dialog" aria-label="Add account">
@@ -1776,6 +1785,24 @@
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
     cursor: pointer;
     transition: transform 0.15s var(--ease);
+  }
+
+  .site-footer {
+    flex: 0 0 auto;
+    padding: 0.35rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom));
+    color: var(--mute);
+    font-size: 0.72rem;
+    text-align: center;
+  }
+
+  .site-footer a {
+    text-decoration: none;
+  }
+
+  .site-footer a:hover,
+  .site-footer a:focus-visible {
+    color: var(--ink);
+    text-decoration: underline;
   }
 
   .fab:active {

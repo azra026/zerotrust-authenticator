@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "pnpm --filter authenticator-web dev",
     "build": "pnpm --filter authenticator-web build",
+    "build:node": "pnpm --filter authenticator-web build:node",
     "check": "pnpm --filter authenticator-web check",
     "test": "pnpm --filter authenticator-web test",
     "test:integration": "pnpm --filter authenticator-web test:integration",
