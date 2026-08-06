@@ -16,7 +16,7 @@
 
 - [ ] `pnpm check`
 - [ ] `pnpm test`
-- [ ] `pnpm build`
+- [ ] `pnpm build:node`
 - [ ] `pnpm audit --prod`
 - [ ] `pnpm test:integration` (when storage, authentication, session, or vault persistence is affected)
 - [ ] I added or updated focused tests for behavioral changes.

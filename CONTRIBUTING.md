@@ -37,7 +37,7 @@ Before opening a pull request, run:
 pnpm install --frozen-lockfile
 pnpm check
 pnpm test
-pnpm build
+pnpm build:node
 pnpm audit --prod
 ```
 

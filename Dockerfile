@@ -8,7 +8,7 @@ COPY web/package.json ./web/package.json
 RUN pnpm install --frozen-lockfile
 
 COPY web ./web
-RUN pnpm --filter authenticator-web build
+RUN pnpm --filter authenticator-web build:node
 RUN pnpm --filter authenticator-web deploy --legacy --prod /app/runtime
 
 FROM node:24-alpine

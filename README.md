@@ -18,6 +18,8 @@ pnpm dev
 
 The web application runs at `http://localhost:5173` by default.
 
+The project uses `@sveltejs/adapter-auto` for platform builds. Vercel and Cloudflare Pages select their adapters from the platform environment; use `pnpm build:node` for a local production build or the Docker deployment. Cloudflare Workers deployments should use an explicit Cloudflare adapter configuration.
+
 ## Container usage
 
 Copy `.env.example` to `.env`, set `APP_DOMAIN` to a DNS name pointing at the host, set strong `SESSION_SECRET` and `DATA_ENCRYPTION_KEY` values, and start the container setup:
