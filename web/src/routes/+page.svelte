@@ -985,6 +985,7 @@
       <section class="welcome">
         <div class="mark"><Icon name="lock" size={26} /></div>
         <h1>ZTAuth</h1>
+        <p class="security-note"><Icon name="shield-check" size={16} /> Key-account authentication uses post-quantum cryptography.</p>
 
         {#if signInOpen}
           <form class="stack" onsubmit={(event) => { event.preventDefault(); loginWithCredential(); }}>
@@ -1038,7 +1039,7 @@
           <div class="panel center">
             {#if user.authProvider === 'oauth' && !googleDriveReady}
               <h2>Connect Google Drive</h2>
-              <p class="tagline">Your vault is encrypted in this browser and synced to a private Google Drive app-data file. The app server does not store the vault.</p>
+              <p class="tagline">Your vault is encrypted in this browser and synced to a private Google Drive app-data file. The app server does not store the plaintext vault.</p>
               <button class="primary" disabled={busy} onclick={() => void connectGoogleDrive()} type="button">
                 {busy ? 'Connecting…' : 'Connect Google Drive'}
               </button>
@@ -1162,13 +1163,17 @@
     </button>
   {/if}
 
-  {#if PUBLIC_DEPLOYED_WITH_NETLIFY === 'true'}
-    <footer class="site-footer">
+  <footer class="site-footer">
+    <nav class="legal-links" aria-label="Legal pages">
+      <a href="/privacy">Privacy Policy</a>
+      <a href="/terms">Terms of Service</a>
+    </nav>
+    {#if PUBLIC_DEPLOYED_WITH_NETLIFY === 'true'}
       <a href="https://www.netlify.com/" target="_blank" rel="noopener noreferrer">
         Deployed with Netlify
       </a>
-    </footer>
-  {/if}
+    {/if}
+  </footer>
 
   {#if addAccountOpen}
     <button class="sheet-backdrop" type="button" aria-label="Close" onclick={closeAddAccount}></button>
@@ -1372,6 +1377,15 @@
     margin: 0 0 1.75rem;
     color: var(--mute);
     font-size: 0.95rem;
+  }
+
+  .security-note {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0.15rem 0 0;
+    color: var(--mute);
+    font-size: 0.76rem;
   }
 
   .welcome {
@@ -1799,10 +1813,19 @@
 
   .site-footer {
     flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.45rem 0.9rem;
     padding: 0.35rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom));
     color: var(--mute);
     font-size: 0.72rem;
     text-align: center;
+  }
+
+  .legal-links {
+    display: inline-flex;
+    gap: 0.9rem;
   }
 
   .site-footer a {
