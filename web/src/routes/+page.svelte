@@ -1244,7 +1244,6 @@
             <div class="recovery-actions">
               <button
                 class="primary"
-                disabled={pendingOAuthRecovery !== null && !recoveryPhraseMatches()}
                 onclick={() => void proceedToVault()}
                 type="button"
               >
