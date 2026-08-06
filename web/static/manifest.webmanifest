@@ -1,6 +1,6 @@
 {
-  "name": "Authenticator",
-  "short_name": "Authenticator",
+  "name": "ZTAuth",
+  "short_name": "ZTAuth",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",
