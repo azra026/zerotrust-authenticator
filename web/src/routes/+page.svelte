@@ -1014,6 +1014,10 @@
           <img class="brand-logo" src="/zt-auth-logo.svg" alt="" aria-hidden="true" />
         </div>
         <h1>ZTAuth</h1>
+        <p class="homepage-purpose">
+          ZTAuth is a privacy-first authenticator that generates two-factor codes and stores your encrypted vault.
+          Google sign-in is used for account access, and optional Google Drive sync stores only the encrypted vault.
+        </p>
         <p class="security-note">Key-account authentication uses post-quantum cryptography.</p>
 
         {#if signInOpen}
@@ -1414,6 +1418,14 @@
     margin: 0.15rem 0 0;
     color: var(--mute);
     font-size: 0.76rem;
+  }
+
+  .homepage-purpose {
+    max-width: 390px;
+    margin: 0.35rem 0 0;
+    color: var(--mute);
+    font-size: 0.84rem;
+    line-height: 1.5;
   }
 
   .welcome {
