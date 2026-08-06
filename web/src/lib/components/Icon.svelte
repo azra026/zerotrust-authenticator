@@ -11,6 +11,7 @@
     Moon,
     Plus,
     Settings,
+    ShieldCheck,
     Sun,
     X
   } from '@lucide/svelte';
@@ -29,6 +30,7 @@
     | 'key'
     | 'sun'
     | 'moon'
+    | 'shield-check'
     | 'google';
 
   let { name, size = 20 }: { name: IconName; size?: number } = $props();
@@ -46,7 +48,8 @@
     lock: Lock,
     key: KeyRound,
     sun: Sun,
-    moon: Moon
+    moon: Moon,
+    'shield-check': ShieldCheck
   };
 </script>
 

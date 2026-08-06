@@ -80,6 +80,44 @@ a {
   border-radius: var(--r-sm);
 }
 
+.page-shell {
+  min-height: 100dvh;
+}
+
+.navigation-overlay {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 0.75rem;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--paper) 72%, transparent);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-align: center;
+  pointer-events: all;
+}
+
+.navigation-spinner {
+  width: 2rem;
+  height: 2rem;
+  margin: 0 auto;
+  border: 3px solid var(--line-strong);
+  border-top-color: var(--ink);
+  border-radius: var(--r-full);
+  animation: navigation-spin 0.75s linear infinite;
+}
+
+@keyframes navigation-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
