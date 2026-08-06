@@ -1,0 +1,6 @@
+[build]
+  command = "pnpm --filter authenticator-web build"
+  publish = "web/build"
+
+[build.environment]
+  NODE_VERSION = "24"
